@@ -98,12 +98,12 @@ const Dashboard = () => {
       const tomorrow = getTomorrowPacific();
       
       const { data, error } = await supabase
-        .from('daily_appointments')
-        .select('*')
+        // Limited feed: first name + last initial, no contact details. The
+        // public key cannot read daily_appointments itself.
+        .from('v_store_screen_appointments')
+        .select('appointment_date, appointment_time, appointment_time_12h, offering_name, guest_no, display_name')
         .eq('location_business_id', LOCATION_BUSINESS_IDS[CURRENT_LOCATION])
         .in('appointment_date', [today, tomorrow])
-        // The CSV feed says Booked / Checked in; Confirmed was Kibana's word.
-        .in('booking_status_label', ['Booked', 'Checked in', 'Confirmed'])
         .order('appointment_time', { ascending: true });
 
       if (error) {
@@ -145,9 +145,10 @@ const Dashboard = () => {
     const grouped = {};
     
     appointments.forEach(apt => {
-      const customerName = apt.customer_name || `${apt.client_first_name || ''} ${apt.client_last_name || ''}`.trim() || 'Walk-in';
-      // Group by customer only, not by time
-      const key = customerName;
+      const customerName = apt.display_name || 'Walk-in';
+      // Group by customer only, not by time. guest_no tells apart two guests
+      // who share a shortened name on the same day.
+      const key = apt.guest_no;
       
       if (!grouped[key]) {
         grouped[key] = {
